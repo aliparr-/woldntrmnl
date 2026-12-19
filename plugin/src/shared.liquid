@@ -1,0 +1,183 @@
+{%- comment -%}
+Shared by every layout: the icon, the styles, and the script that lays out the
+event list.
+
+The serverless script hands over more events than any screen can hold, each
+with a rank. The script below measures the space the list has on this device
+and layout, keeps the best-ranked events that fit, and sets them out in date
+order under month headings. Text sizes come from the framework's own classes,
+so the same markup works on every TRMNL model.
+{%- endcomment -%}
+{%- capture wo_icon -%}
+data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M2 6h20v4.2a1.8 1.8 0 0 0 0 3.6V18H2v-4.2a1.8 1.8 0 0 0 0-3.6V6zm13 2v2h1.5V8H15zm0 3v2h1.5v-2H15zm0 3v2h1.5v-2H15z'/%3E%3C/svg%3E
+{%- endcapture -%}
+
+<style>
+  .wo { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+  .wo-head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 5px; margin-bottom: 8px; border-bottom: 2px solid currentColor; }
+  .wo-head .title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wo-head .label { flex: none; white-space: nowrap; }
+  .wo-list { flex: 1 1 0; min-height: 0; display: flex; gap: 18px; overflow: hidden; }
+  .wo-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+  .wo-month { flex: none; align-self: flex-start; margin: 9px 0 3px; text-transform: uppercase; }
+  .wo-col > .wo-month:first-child { margin-top: 0; }
+  .wo-row { flex: none; display: flex; align-items: baseline; gap: 7px; padding: 2px 0; white-space: nowrap; }
+  .wo-row--roomy { padding: 3px 0; }
+  .wo-when { flex: none; width: 4em; font-weight: 400 !important; }
+  .wo--dated .wo-when { width: 6.3em; }
+  .wo-what { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .wo-note { flex: none; }
+</style>
+
+<script>
+  (function () {
+    // Row styles, most generous first. The first one in which every event fits
+    // is used; if none does, the last is used and lower-ranked events are left out.
+    // The "Longer titles" setting (data-wo-wide) stops before the narrow columns.
+    var STYLES = [
+      { row: 'wo-row wo-row--roomy', what: 'wo-what title', minColumnEm: 16 },
+      { row: 'wo-row', what: 'wo-what title title--small', minColumnEm: 22 },
+      { row: 'wo-row', what: 'wo-what title title--small', minColumnEm: 15 }
+    ];
+    var WIDE_STYLES = STYLES.slice(0, 2);
+    var MAX_COLUMNS = 4;
+    // Month headings cost a line each. Below this many lines of space they are
+    // dropped and every row carries its month instead ("Sat 14 Mar").
+    var MIN_LINES_FOR_HEADINGS = 24;
+
+    function node(className, text) {
+      var el = document.createElement(text === undefined ? 'div' : 'span');
+      el.className = className;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function monthNode(name) {
+      return node('wo-month label label--small label--inverted', name);
+    }
+
+    function rowNode(style, event, withMonth) {
+      var when = withMonth && event.d !== 'Now' ? event.d + ' ' + event.m.slice(0, 3) : event.d;
+      var row = node(style.row);
+      row.appendChild(node('wo-when label', when));
+      row.appendChild(node(style.what, event.t));
+      if (event.x) row.appendChild(node('wo-note label label--small', event.x));
+      return row;
+    }
+
+    // Sizes are read from a throwaway column so they follow whatever fonts,
+    // scale and spacing this device uses.
+    function measure(list, style) {
+      var sample = { d: 'Sat 28', m: 'May', t: 'Sample' };
+      var column = node('wo-col');
+      var parts = [monthNode('May'), rowNode(style, sample), rowNode(style, sample), monthNode('May'), rowNode(style, sample)];
+      parts.forEach(function (part) { column.appendChild(part); });
+      list.appendChild(column);
+      var top = parts.map(function (part) { return part.getBoundingClientRect().top; });
+      var box = list.getBoundingClientRect();
+      // Rectangles are in screen pixels; on high-density devices the framework
+      // zooms the screen, so CSS lengths are converted before comparing.
+      var zoom = column.getBoundingClientRect().width / column.offsetWidth || 1;
+      var fontSize = parseFloat(getComputedStyle(parts[1].lastChild).fontSize) * zoom;
+      var gap = (parseFloat(getComputedStyle(list).columnGap) || 0) * zoom;
+      list.removeChild(column);
+
+      var row = top[2] - top[1];
+      var columns = Math.floor((box.width + gap) / (style.minColumnEm * fontSize + gap));
+      columns = Math.max(1, Math.min(MAX_COLUMNS, columns));
+      return {
+        height: box.height,
+        row: row,
+        firstMonth: top[1] - top[0],
+        month: top[4] - top[2] - row,
+        columns: columns,
+        headings: columns * Math.floor(box.height / row) >= MIN_LINES_FOR_HEADINGS
+      };
+    }
+
+    // Flow events into columns no taller than `limit`. A month heading always
+    // travels with the row beneath it and is repeated at the top of each column.
+    // Returns the columns, or null when the events do not fit.
+    function flow(events, size, limit) {
+      var columns = [[]];
+      var used = 0;
+      var month = null;
+      for (var i = 0; i < events.length; i++) {
+        var event = events[i];
+        var current = columns[columns.length - 1];
+        var heading = size.headings && (event.m !== month || current.length === 0);
+        var need = size.row + (heading ? (current.length === 0 ? size.firstMonth : size.month) : 0);
+        if (used + need > limit + 0.5 && current.length > 0) {
+          if (columns.length === size.columns) return null;
+          current = [];
+          columns.push(current);
+          used = 0;
+          heading = size.headings;
+          need = size.row + (heading ? size.firstMonth : 0);
+        }
+        if (need > limit + 0.5) return null;
+        if (heading) current.push({ month: event.m });
+        current.push(event);
+        used += need;
+        month = event.m;
+      }
+      return columns;
+    }
+
+    // Shortest column height that still fits everything, so columns end level.
+    function balance(events, size) {
+      for (var limit = size.row; limit < size.height; limit += size.row / 2) {
+        var columns = flow(events, size, limit);
+        if (columns) return columns;
+      }
+      return flow(events, size, size.height);
+    }
+
+    function layOut(root) {
+      var list = root.querySelector('.wo-list');
+      var all = JSON.parse(root.getAttribute('data-events') || '[]');
+      var byRank = all.slice().sort(function (a, b) { return a.p - b.p; });
+      list.textContent = '';
+
+      var styles = root.hasAttribute('data-wo-wide') ? WIDE_STYLES : STYLES;
+      var style, size, shown, columns;
+      for (var s = 0; s < styles.length && !columns; s++) {
+        style = styles[s];
+        size = measure(list, style);
+        shown = all;
+        if (flow(all, size, size.height)) columns = balance(all, size);
+      }
+      // Not everything fits: leave out the lowest-ranked events until the rest do.
+      for (var keep = all.length - 1; !columns && keep > 0; keep--) {
+        var cutoff = byRank[keep].p;
+        shown = all.filter(function (event) { return event.p < cutoff; });
+        columns = flow(shown, size, size.height);
+      }
+      if (!columns) return;
+
+      if (!size.headings) root.classList.add('wo--dated');
+      columns.forEach(function (items) {
+        var column = node('wo-col');
+        items.forEach(function (item) {
+          column.appendChild(item.month ? monthNode(item.month) : rowNode(style, item, !size.headings));
+        });
+        list.appendChild(column);
+      });
+
+      var count = (root.closest('.view') || document).querySelector('[data-wo-count]');
+      var total = Number(root.getAttribute('data-total')) || all.length;
+      if (count) count.textContent = (shown.length < total ? shown.length + ' of ' : '') + total + (total === 1 ? ' event' : ' events');
+    }
+
+    function start() {
+      var roots = document.querySelectorAll('[data-wo]:not([data-wo-done])');
+      for (var i = 0; i < roots.length; i++) {
+        roots[i].setAttribute('data-wo-done', '');
+        layOut(roots[i]);
+      }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  })();
+</script>

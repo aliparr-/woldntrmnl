@@ -1,0 +1,7 @@
+node_modules/
+.env
+
+# Generated: listings (published to the `data` branch instead), screenshots, plugin archive
+public/events.json
+preview/
+dist/

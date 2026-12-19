@@ -1,0 +1,26 @@
+{%- if has_data -%}
+<div class="layout layout--col layout--stretch">
+  <div class="wo" data-wo{% if wide %} data-wo-wide{% endif %} data-total="{{ total }}" data-events="{{ events | json | escape }}">
+    <div class="wo-head">
+      <span class="title">{{ venue.name | escape }}</span>
+      <span class="label">{{ venue.area | escape }} · {{ window_label }}</span>
+    </div>
+    <div class="wo-list"></div>
+  </div>
+</div>
+{%- else -%}
+{%- comment -%} No data this time (fetch failed, or nothing is published yet): keep the last good screen. {%- endcomment -%}
+<script>window.TRMNL_SKIP_SCREEN_GENERATION = true;</script>
+<div class="layout layout--col layout--center">
+  <span class="title">No listings yet</span>
+  <span class="label">Check the plugin's Polling URL</span>
+</div>
+{%- endif -%}
+
+<div class="title_bar">
+  <img class="image image--adaptive" src="{{ wo_icon }}" alt="">
+  <span class="title">What's On</span>
+  {%- if has_data %}
+  <span class="instance"><span data-wo-count>{{ total }} events</span>{% if stale %} · updated {{ updated_label }}{% endif %}</span>
+  {%- endif %}
+</div>

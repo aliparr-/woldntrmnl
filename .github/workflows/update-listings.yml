@@ -1,0 +1,80 @@
+# Collects the venues' listings once a day and publishes them as events.json on
+# the `data` branch, which is what the TRMNL plugin polls:
+#
+#   https://raw.githubusercontent.com/<owner>/<repo>/data/events.json
+
+name: Update listings
+
+on:
+  schedule:
+    - cron: '23 4 * * *' # daily, early morning in London
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the data branch
+  actions: write # keep this schedule enabled (last step)
+
+concurrency:
+  group: update-listings
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --omit=dev
+
+      # A venue whose site is unreachable today keeps the events from the last run.
+      - name: Start from the published listings
+        run: |
+          mkdir -p public
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --quiet --depth=1 origin +refs/heads/data:refs/remotes/origin/data
+            git show origin/data:events.json > public/events.json || rm -f public/events.json
+          else
+            echo "No data branch yet; starting from scratch."
+          fi
+
+      - name: Collect listings
+        env:
+          TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
+        run: node scraper/run.mjs
+
+      - name: Publish to the data branch
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/data"
+          if git rev-parse --verify --quiet refs/remotes/origin/data >/dev/null; then
+            git worktree add --quiet --detach "$work" refs/remotes/origin/data
+          else
+            git worktree add --quiet --detach "$work"
+            git -C "$work" checkout --quiet --orphan data
+            git -C "$work" rm -rf --quiet .
+          fi
+          cp public/events.json "$work/events.json"
+          cd "$work"
+          git add events.json
+          if git diff --cached --quiet; then
+            echo "Listings unchanged."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Listings $(date -u +%F)"
+          git push --quiet origin HEAD:refs/heads/data
+
+      # GitHub switches off schedules in public repositories after 60 days without
+      # activity. Re-enabling the workflow restarts that clock.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update-listings.yml/enable" || true

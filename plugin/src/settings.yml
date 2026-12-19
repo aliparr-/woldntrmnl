@@ -1,0 +1,54 @@
+---
+strategy: polling
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+framework_version: 3.4.2
+serverless_language: node
+refresh_interval_floor: ''
+polling_url: https://raw.githubusercontent.com/aliparr-/woldntrmnl/data/events.json
+polling_headers:
+polling_body:
+custom_fields:
+- keyname: months_ahead
+  field_type: select
+  name: Months ahead
+  description: How far ahead to list events.
+  options:
+  - 3 months: 3
+  - 4 months: 4
+  - 5 months: 5
+  - 6 months: 6
+  default: 6
+- keyname: list_style
+  field_type: select
+  name: List style
+  description: Fit more events on screen, or fewer with room for longer titles.
+  options:
+  - More events: compact
+  - Longer titles: wide
+  default: compact
+- keyname: venues
+  field_type: select
+  multiple: true
+  optional: true
+  name: Venues
+  description: Which venues to rotate through.
+  help_text: Leave empty for all of them. Use <kbd>⌘</kbd>+<kbd>click</kbd> or <kbd>ctrl</kbd>+<kbd>click</kbd> to pick several.
+  options:
+  - Roundhouse: roundhouse
+  - Barbican: barbican
+  - Royal Albert Hall: royal-albert-hall
+  - Brixton Academy: brixton-academy
+  - Alexandra Palace: alexandra-palace
+  - Southbank Centre: southbank-centre
+  - The O2 Arena: o2-arena
+  - Eventim Apollo: eventim-apollo
+  - O2 Forum Kentish Town: forum-kentish-town
+  - O2 Shepherd's Bush Empire: shepherds-bush-empire
+  - HERE at Outernet: here-outernet
+  - Union Chapel: union-chapel
+name: What's On
+description: Upcoming events at one London venue per showing
+refresh_interval: 15
