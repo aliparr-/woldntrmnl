@@ -26,9 +26,8 @@ Private plugins need TRMNL's Developer edition.
 ### 1. Publish the listings
 
 1. Push this repository to GitHub.
-2. Add a Ticketmaster key (see [below](#ticketmaster-key)) as a repository secret named `TICKETMASTER_API_KEY`: **Settings → Secrets and variables → Actions → New repository secret**.
-3. Run the workflow once: **Actions → Update listings → Run workflow**. After that it runs every morning.
-4. Let TRMNL read the file. Either:
+2. Run the workflow once: **Actions → Update listings → Run workflow**. After that it runs every morning.
+3. Let TRMNL read the file. Either:
    - make the repository public, and there is nothing more to do; or
    - keep it private and give TRMNL a read-only token. Create a fine-grained personal access token (**GitHub → Settings → Developer settings → Fine-grained tokens**) limited to this repository with **Contents: Read-only**. It goes into the plugin in step 2.
 
@@ -61,19 +60,13 @@ The file is then at `https://raw.githubusercontent.com/<owner>/<repo>/data/event
 
 TRMNL refreshes a plugin no more than once every 15 minutes. If your playlist returns to this plugin sooner than that, it shows the same venue again.
 
-### Ticketmaster key
-
-The Royal Albert Hall, Southbank Centre and The O2 turn away automated visitors on their own websites, so those three are read from the [Ticketmaster Discovery API](https://developer.ticketmaster.com/products-and-docs/apis/discovery-api/v2/) instead. A key is free: register at [developer.ticketmaster.com](https://developer.ticketmaster.com/), create an app and copy its Consumer Key.
-
-Without a key those three venues have no events and are left out of the rotation; the other nine work as normal. With a key they list what Ticketmaster knows about, which may be less than the venue's own programme.
-
 ## Working on it
 
 Node 20 or newer.
 
 | Command | What it does |
 | --- | --- |
-| `npm run scrape` | Collect every venue into `public/events.json`. Add `-- --only roundhouse,barbican` for some. Set `TICKETMASTER_API_KEY` in the environment for the three Ticketmaster venues. |
+| `npm run scrape` | Collect every venue into `public/events.json`. Add `-- --only roundhouse,barbican` for some. |
 | `npm run preview` | Render the plugin from `public/events.json` into `preview/*.png`, the way TRMNL would. Options: `-- --venue barbican --device og\|x\|all --layout full\|half_horizontal\|half_vertical\|quadrant\|all --wide`. |
 | `npm test` | Unit tests, plus layout tests that load the real markup in a browser and check nothing overflows. |
 | `npm run package` | Build `dist/whats-on.zip` for TRMNL. |
@@ -89,11 +82,17 @@ The plugin itself is the seven files in [plugin/src](plugin/src). That folder is
 | Roundhouse | roundhouse.org.uk listing pages |
 | Barbican | barbican.org.uk art-form pages (cinema and tours left out) |
 | Brixton Academy, O2 Forum Kentish Town, O2 Shepherd's Bush Empire | academymusicgroup.com event search |
-| Alexandra Palace | alexandrapalace.com listing (Great Hall, Theatre, West Hall and Park) |
+| Alexandra Palace | alexandrapalace.com listing (Great Hall, Theatre, West Hall and Park); Songkick when that fails |
+| The O2 Arena | theo2.co.uk events page (arena only) |
 | Eventim Apollo | eventimapollo.com events page |
 | HERE at Outernet | hereldn.com events page |
 | Union Chapel | unionchapel.org.uk listing (the chapel, not the bar) |
-| Royal Albert Hall, Southbank Centre, The O2 Arena | Ticketmaster Discovery API |
+| Royal Albert Hall | Songkick venue calendar |
+| Southbank Centre | Songkick venue calendars for the Royal Festival Hall, Queen Elizabeth Hall and Purcell Room |
+
+The Royal Albert Hall and Southbank Centre websites turn scripts away, so those two come from [Songkick](https://www.songkick.com)'s public venue calendars. Songkick lists concerts only, so their theatre, dance, circus, talks and much of their classical programme are missing. Alexandra Palace's own site refuses requests from GitHub's servers, where the daily job runs, so on GitHub it falls back to Songkick too (gigs only); run from a home connection it uses the venue's own listing.
+
+A Ticketmaster source is also included as a last resort for those venues. It is only used if a `TICKETMASTER_API_KEY` repository secret is set, and has only been tested against a stand-in for the API.
 
 Venues and their filters are configured in [scraper/venues.mjs](scraper/venues.mjs); each source is one file in [scraper/sources](scraper/sources). A run makes fewer than a hundred requests in all, one at a time per site with a pause between them, and identifies itself as a script.
 
@@ -113,6 +112,6 @@ To add a venue, add an entry to `scraper/venues.mjs` and the same id to the `ven
 ## Known limits
 
 - Events without a date, and cancelled or postponed events, are not listed. Dates of the same show within a week of each other are merged into one row ("12–16").
-- The three Ticketmaster venues only list what Ticketmaster carries.
+- Royal Albert Hall and Southbank Centre show concerts only, and only those Songkick knows about (see above).
 - Listings are a day old at most; a show announced this afternoon appears tomorrow.
 - Venue websites change. When one does, that venue goes stale until its source is repaired.

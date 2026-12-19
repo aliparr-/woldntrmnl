@@ -9,8 +9,9 @@ import * as cheerio from 'cheerio';
 const USER_AGENT = "venue-listings/1.0 (personal what's-on display; one visit a day)";
 
 const PAUSE_MS = 400;
-// Hosts whose robots.txt asks for a longer gap (Crawl-delay).
-const HOST_PAUSE_MS = { 'hereldn.com': 3000 };
+// Longer gaps: hereldn.com asks for one in robots.txt (Crawl-delay); Songkick
+// is a listings service rather than a venue, so it is read more slowly still.
+const HOST_PAUSE_MS = { 'hereldn.com': 3000, 'www.songkick.com': 3000 };
 const TIMEOUT_MS = 30_000;
 const RETRIES = 2;
 
