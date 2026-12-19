@@ -23,9 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -48,28 +48,22 @@ jobs:
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
         run: node scraper/run.mjs
 
+      # The data branch holds events.json and nothing else. The commit is built
+      # directly from the file, without checking the branch out.
       - name: Publish to the data branch
         run: |
           set -euo pipefail
-          work="$RUNNER_TEMP/data"
-          if git rev-parse --verify --quiet refs/remotes/origin/data >/dev/null; then
-            git worktree add --quiet --detach "$work" refs/remotes/origin/data
-          else
-            git worktree add --quiet --detach "$work"
-            git -C "$work" checkout --quiet --orphan data
-            git -C "$work" rm -rf --quiet .
-          fi
-          cp public/events.json "$work/events.json"
-          cd "$work"
-          git add events.json
-          if git diff --cached --quiet; then
+          blob=$(git hash-object -w public/events.json)
+          tree=$(printf '100644 blob %s\tevents.json\n' "$blob" | git mktree)
+          parent=$(git rev-parse --verify --quiet refs/remotes/origin/data || true)
+          if [ -n "$parent" ] && [ "$(git rev-parse "$parent^{tree}")" = "$tree" ]; then
             echo "Listings unchanged."
             exit 0
           fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit --quiet -m "Listings $(date -u +%F)"
-          git push --quiet origin HEAD:refs/heads/data
+          commit=$(git -c user.name="github-actions[bot]" \
+                       -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                       commit-tree "$tree" ${parent:+-p "$parent"} -m "Listings $(date -u +%F)")
+          git push --quiet origin "$commit:refs/heads/data"
 
       # GitHub switches off schedules in public repositories after 60 days without
       # activity. Re-enabling the workflow restarts that clock.

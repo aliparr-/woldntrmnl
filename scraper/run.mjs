@@ -45,7 +45,9 @@ async function collect(venue) {
     try {
       const { fetchEvents } = await import(`./sources/${source.use}.mjs`);
       const raw = await fetchEvents(venue, { ...window, options: source.options ?? {}, log });
-      const events = normalize(raw, venue, window);
+      // A source may carry its own filters, replacing the venue's.
+      const rules = { ...venue, only: source.only ?? venue.only, skip: source.skip ?? venue.skip };
+      const events = normalize(raw, rules, window);
       if (events.length) return { events, source: source.use, problems };
       problems.push(`${source.use}: no events`);
     } catch (err) {
@@ -88,7 +90,7 @@ for (const v of venues) {
 if (process.env.GITHUB_ACTIONS) {
   const oneLine = (text) => String(text).replace(/[\r\n%]+/g, ' ');
   for (const v of venues.filter((v) => v.stale)) {
-    console.log(`::warning title=${oneLine(v.name)} not updated::${oneLine(v.problem)}`);
+    console.log(`::warning title=Listings not updated::${oneLine(v.name)} — ${oneLine(v.problem)}`);
   }
 }
 

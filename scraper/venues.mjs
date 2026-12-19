@@ -8,6 +8,8 @@
 //   skip.spaces      drop events in a matching room
 //   skip.categories  drop events whose category matches
 //   skip.titles      drop events whose title matches
+// A source entry may have its own `only` / `skip`, used instead of the venue's
+// when that source supplies the events.
 //
 // Royal Albert Hall, Southbank Centre and The O2 refuse automated requests to
 // their own sites, so they are read from the Ticketmaster Discovery API and
