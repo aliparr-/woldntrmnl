@@ -10,16 +10,23 @@
 // (`p`): the markup shows the lowest-ranked events it has room for, in date
 // order. Ranks are dealt so that any cut-off still covers every month.
 
-const TZ = 'Europe/London';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DEFAULT_MONTHS = 6;
 const MAX_EVENTS = 120; // more than the largest screen can list
 const ALWAYS_SHOW_NEXT = 2; // the soonest events are never left out
 
-function londonToday() {
-  // en-CA formats as YYYY-MM-DD
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+// Today's date in London as YYYY-MM-DD. Worked out from the UK clock-change
+// rule rather than Intl, whose locale data differs between runtimes: summer
+// time runs from 01:00 UTC on the last Sunday of March to the last of October.
+function londonToday(now) {
+  now = now || new Date();
+  const lastSunday = (month) => {
+    const day = new Date(Date.UTC(now.getUTCFullYear(), month + 1, 0, 1));
+    return day.getTime() - day.getUTCDay() * 86400000;
+  };
+  const summer = now.getTime() >= lastSunday(2) && now.getTime() < lastSunday(9);
+  return new Date(now.getTime() + (summer ? 3600000 : 0)).toISOString().slice(0, 10);
 }
 
 function parts(date) {
@@ -143,7 +150,7 @@ function run(input) {
   const shownFrom = (event) => (event.d < today ? today : event.d);
   const upcoming = venue.events
     .filter(inWindow)
-    .sort((a, b) => shownFrom(a).localeCompare(shownFrom(b)))
+    .sort((a, b) => (shownFrom(a) < shownFrom(b) ? -1 : shownFrom(a) > shownFrom(b) ? 1 : 0))
     .map((event) => {
       const from = shownFrom(event);
       const { when, note } = describe(event, today);

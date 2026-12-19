@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { loadTransform } from '../scripts/lib/render.mjs';
 import { addDays, addMonths, today } from '../scraper/lib/dates.mjs';
 
@@ -120,4 +121,32 @@ test('listings older than three days are flagged as stale', () => {
   const old = { ...venue('a', [gig(1)]), updated: addDays(now, -5) };
   assert.equal(call([fresh]).stale, false);
   assert.equal(call([old]).stale, true);
+});
+
+// TRMNL's Node runtime has less locale data than a desktop Node (found out the
+// hard way), so the script must not lean on Intl or locale-aware methods.
+const source = await readFile(new URL('../plugin/src/transform.js', import.meta.url), 'utf8');
+
+test("London's date is right all year round, clock changes included", () => {
+  const { londonToday } = new Function(`${source}\nreturn { londonToday };`)();
+  const reference = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+  // Every 20 minutes through three years, which crosses six clock changes at every time of day.
+  for (let at = Date.UTC(2026, 0, 1); at < Date.UTC(2029, 0, 1); at += 20 * 60 * 1000) {
+    const now = new Date(at);
+    assert.equal(londonToday(now), reference.format(now), now.toISOString());
+  }
+});
+
+test('the script runs without Intl or locale-aware sorting', () => {
+  const bare = new Function('Intl', `${source}\nreturn run;`)(undefined);
+  const compare = String.prototype.localeCompare;
+  String.prototype.localeCompare = () => { throw new Error('localeCompare is not available'); };
+  try {
+    const out = bare({ venues: [venue('a', [gig(40), gig(2), gig(9)])], trmnl: {} });
+    assert.equal(out.has_data, true);
+    assert.deepEqual(out.events.map((e) => e.t), ['Gig +2', 'Gig +9', 'Gig +40']);
+    assert.match(out.window_label, /^[A-Z][a-z]{2} – [A-Z][a-z]{2}$/);
+  } finally {
+    String.prototype.localeCompare = compare;
+  }
 });

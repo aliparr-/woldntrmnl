@@ -50,5 +50,5 @@ custom_fields:
   - HERE at Outernet: here-outernet
   - Union Chapel: union-chapel
 name: What's On
-description: Upcoming events at one London venue per showing
+description: Upcoming events at London venues
 refresh_interval: 15

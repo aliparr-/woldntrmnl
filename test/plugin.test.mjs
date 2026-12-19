@@ -16,6 +16,12 @@ test('the venue picker in settings.yml offers exactly the scraped venues', async
   assert.deepEqual(options, VENUES.map((v) => v.id));
 });
 
+test('settings.yml stays inside the limits TRMNL enforces on import', async () => {
+  const settings = await src('settings.yml');
+  const description = settings.match(/^description: (.*)$/m)[1];
+  assert.ok(description.length <= 35, `description is ${description.length} characters; TRMNL allows 35`);
+});
+
 test('every venue has a unique id and at least one source module that exists', async () => {
   assert.equal(new Set(VENUES.map((v) => v.id)).size, VENUES.length);
   for (const venue of VENUES) {
