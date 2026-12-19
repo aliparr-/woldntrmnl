@@ -73,7 +73,9 @@ Node 20 or newer.
 
 Preview and the layout tests need a browser once: `npx playwright install chromium`.
 
-The plugin itself is the seven files in [plugin/src](plugin/src). That folder is laid out the way TRMNL's [GitHub Sync](https://help.trmnl.com/en/articles/15977899-github-sync) expects (folder `plugin`), should you want to connect it later.
+The plugin itself is the seven files in [plugin/src](plugin/src). TRMNL does not pick up changes to them by itself: after editing, rebuild the archive and upload it to the same plugin through TRMNL's API (`POST /api/plugin_settings/<id>/archive`), since **Import new** would create a second copy. Alternatively connect TRMNL's [GitHub Sync](https://help.trmnl.com/en/articles/15977899-github-sync), which the folder is laid out for (folder `plugin`).
+
+TRMNL runs `transform.js` on a Node with less locale data than a desktop one, so the script avoids `Intl` and locale-aware sorting; a test guards that.
 
 ### Where the listings come from
 

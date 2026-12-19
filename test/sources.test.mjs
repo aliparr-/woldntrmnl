@@ -95,6 +95,10 @@ test('Songkick: reads concerts from the calendar page’s structured data', asyn
     concert('The Breeders', '2027-03-18T18:30:00', { performer: [{ name: 'The Breeders' }, { name: 'Kate Nash' }] }), // listed twice
     concert('Fern Brady', '2027-03-07T18:00:00', { performer: [{ name: 'Fern Brady' }, { name: 'One' }, { name: 'Two' }] }),
     concert('Rampage', '2027-04-23'),
+    concert('Rampage 2027', '2027-04-23'), // the same night under a longer name
+    concert('Herb Alpert', '2027-05-13T19:00:00', { performer: [{ name: 'Herb Alpert' }, { name: 'The Tijuana Brass' }] }),
+    concert('Herb Alpert And The Tijuana Brass', '2027-05-13T19:00:00'),
+    concert('Herb Alpert', '2027-05-14T19:00:00'), // another night is another show
     concert('Called Off', '2027-05-01T19:00:00', { eventStatus: 'https://schema.org/EventCancelled' }),
     concert('Next Winter', '2027-12-01T19:00:00'),
   ];
@@ -111,6 +115,8 @@ test('Songkick: reads concerts from the calendar page’s structured data', asyn
     ['The Breeders + Kate Nash', '2027-03-18', '18:30', undefined],
     ['Fern Brady', '2027-03-07', '18:00', undefined],
     ['Rampage', '2027-04-23', undefined, undefined],
+    ['Herb Alpert + The Tijuana Brass', '2027-05-13', '19:00', undefined],
+    ['Herb Alpert', '2027-05-14', '19:00', undefined],
     ['Called Off', '2027-05-01', '19:00', 'cancelled'],
   ]);
   assert.equal(events[0].space, 'Royal Albert Hall');

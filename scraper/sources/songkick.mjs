@@ -70,6 +70,15 @@ function toEvent(doc) {
   };
 }
 
+// Songkick sometimes carries one show twice under slightly different names:
+// 'Herb Alpert + The Tijuana Brass' and 'Herb Alpert And The Tijuana Brass',
+// or 'Rampage' and 'Rampage 2027'. Two concerts on one day are taken as the
+// same when their names match once joining words are dropped, or when one
+// name simply continues the other.
+const nameKey = (title) =>
+  title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(and|the|with)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const sameShow = (a, b) => a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
+
 async function readCalendar(slug, ctx) {
   const events = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -91,16 +100,17 @@ export async function fetchEvents(venue, ctx) {
   const slugs = ctx.options.venues ?? [];
   if (!slugs.length) throw new Error(`songkick: no calendars configured for "${venue.id}"`);
 
-  const seen = new Set();
+  const namesOn = new Map(); // date -> name keys already taken
   const events = [];
   for (const slug of slugs) {
     const found = await readCalendar(slug, ctx);
     ctx.log(`${slug}: ${found.length} concerts`);
     for (const event of found) {
       if (!event.title || !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) continue;
-      const key = `${event.date}|${event.title.toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const key = nameKey(event.title);
+      const taken = namesOn.get(event.date) ?? [];
+      if (taken.some((other) => sameShow(key, other))) continue;
+      namesOn.set(event.date, [...taken, key]);
       events.push(event);
     }
   }
